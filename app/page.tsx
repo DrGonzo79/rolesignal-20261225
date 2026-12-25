@@ -1,0 +1,34 @@
+"use client";
+
+import {useMemo, useState} from "react";
+import {demoInput, generateAssessment, scoreAssessment, type AiPolicy, type Assessment, type AssessmentInput} from "../lib/model";
+
+const policyLabels: Record<AiPolicy, string> = {allowed_disclosed: "AI allowed + disclosed", allowed_unrestricted: "AI allowed, candidate owns it", not_allowed: "No generative AI"};
+
+export default function Home() {
+  const [input, setInput] = useState<AssessmentInput>(demoInput);
+  const [assessment, setAssessment] = useState<Assessment>(() => generateAssessment(demoInput));
+  const [scores, setScores] = useState<Record<string, number>>({framing: 4, tradeoffs: 4, craft: 3, verification: 4, walkthrough: 4});
+  const [notice, setNotice] = useState("Demo assessment ready — edit the role or job description and regenerate.");
+  const [error, setError] = useState("");
+  const [candidateView, setCandidateView] = useState(false);
+  const result = useMemo(() => scoreAssessment(assessment, scores), [assessment, scores]);
+  function update<K extends keyof AssessmentInput>(key: K, value: AssessmentInput[K]) { setInput(current => ({...current, [key]: value})); }
+  function build() {
+    setError(""); setNotice("");
+    try { const next = generateAssessment(input); setAssessment(next); setScores(Object.fromEntries(next.rubric.map(item => [item.id, 3]))); setNotice("Assessment rebuilt from the current role inputs. No external AI was called."); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not build the assessment."); }
+  }
+  return <main>
+    <header className="topbar"><a className="brand" href="#top"><span>R</span>RoleSignal</a><div className="demo-pill">INTERACTIVE DEMO · SIMULATED GENERATION</div><a className="primary small" href="#builder">Build a work sample</a></header>
+    <section className="hero" id="top"><div><p className="eyebrow">AI-ERA TAKE-HOMES FOR LEAN HIRING TEAMS</p><h1>Stop grading polish.<br/><em>Reveal judgment.</em></h1><p className="lede">Turn a job description into a scoped work sample, weighted rubric, AI-use policy, and live walkthrough script — then score the signal, not the prose.</p><div className="hero-actions"><a className="primary" href="#builder">Try the role builder</a><span>$49 per role · hypothesis, not a live offer</span></div></div><aside className="signal-card" aria-label="Example hiring signal"><small>WALKTHROUGH SIGNAL</small><strong>82</strong><span>/ 100</span><div className="meter"><i style={{width: "82%"}}/></div><p>Strong trade-offs. One verification gap. Candidate challenged their own first answer.</p></aside></section>
+    <section className="proof-strip" aria-label="Market context"><article><strong>38.5%</strong><span>of 19,368 interviews flagged for AI-assisted cheating*</span></article><article><strong>77%</strong><span>of affected employers redesigning assessments*</span></article><article><strong>90 min</strong><span>default candidate timebox in this demo</span></article><article><strong>0</strong><span>candidate data sent anywhere</span></article></section>
+    <section className="workspace" id="builder">
+      <div className="panel builder-panel"><div className="section-head"><div><p className="eyebrow">01 · ROLE BRIEF</p><h2>Build the assessment</h2></div><span>Demo fixture included</span></div><div className="form-grid"><label>Company<input value={input.company} onChange={event => update("company", event.target.value)} /></label><label>Role title<input value={input.role} onChange={event => update("role", event.target.value)} /></label><label className="wide">Job description<textarea rows={7} value={input.jobDescription} onChange={event => update("jobDescription", event.target.value)} /></label><label>Timebox (minutes)<input type="number" min="30" max="240" value={input.timeboxMinutes} onChange={event => update("timeboxMinutes", Number(event.target.value))}/></label><label>AI policy<select value={input.aiPolicy} onChange={event => update("aiPolicy", event.target.value as AiPolicy)}>{Object.entries(policyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><button className="primary build-button" onClick={build}>Generate assessment</button>{error && <p className="error" role="alert">{error}</p>}{notice && <p className="success" role="status">{notice}</p>}</div>
+      <div className={`panel output-panel ${candidateView ? "candidate" : ""}`}><div className="section-head"><div><p className="eyebrow">02 · WORK SAMPLE</p><h2>{assessment.title}</h2></div><button className="view-toggle" onClick={() => setCandidateView(value => !value)}>{candidateView ? "Show manager view" : "Preview candidate view"}</button></div><p className="scenario">{assessment.scenario}</p><div className="policy"><small>AI-USE POLICY</small>{assessment.aiPolicyText}</div><h3>Deliverables</h3><ol>{assessment.deliverables.map(item => <li key={item}>{item}</li>)}</ol>{candidateView ? <p className="candidate-note">{assessment.candidateNote}</p> : <><h3>Walkthrough questions</h3><ul>{assessment.walkthrough.map(item => <li key={item}>{item}</li>)}</ul></>}</div>
+    </section>
+    <section className="score-section" id="scorecard"><div className="score-intro"><p className="eyebrow">03 · RUBRIC-ANCHORED REVIEW</p><h2>Test the scoring signal</h2><p>Move each score from 1–5. Weighting stays visible so a polished artifact cannot hide weak reasoning.</p><div className={`verdict ${result.total >= 80 ? "strong" : ""}`}><small>SIMULATED SIGNAL</small><strong>{result.total}/100</strong><span>{result.signal}</span></div></div><div className="rubric-list">{assessment.rubric.map(item => <label key={item.id} className="rubric-row"><div><strong>{item.label}</strong><small>{item.weight}% · {item.evidence}</small></div><div className="range-wrap"><input aria-label={`${item.label} score`} type="range" min="1" max="5" step="1" value={scores[item.id] ?? 3} onChange={event => setScores(current => ({...current, [item.id]: Number(event.target.value)}))}/><b>{scores[item.id] ?? 3}/5</b></div></label>)}</div></section>
+    <section className="cta"><div><p className="eyebrow">VALIDATION BEFORE PLATFORM</p><h2>Would a hiring manager pay $49 for one role?</h2><p>The first test is concierge delivery: interview five managers, design three role packs manually, and ask for payment before building ATS integrations.</p></div><a href="mailto:demo@example.invalid?subject=RoleSignal%20paid%20pilot" className="primary">Pilot CTA (demo only)</a></section>
+    <footer><strong>RoleSignal</strong><span>Fictional product prototype · deterministic generator · FastAPI source not publicly hosted</span><a href="https://www.ideabrowser.com/hub/ideas/today">Idea source</a></footer><p className="source-note">*Illustrative figures derived from the December 25, 2026 IdeaBrowser report; see research notes for source domains and uncertainty.</p>
+  </main>;
+}
